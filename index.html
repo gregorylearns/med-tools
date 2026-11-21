@@ -150,20 +150,37 @@
 
     let currentFormKey = 'prescription';
     let previewCanvases = [];
+    let currentAccessLevel = 'public';
 
     const SECRET_PASSWORD = '3sha';
+    const NSS_ACCESS_CODE = 'nss1';
+
+    // Forms without an `access` property are public. Forms tagged
+    // `access: "nss"` are only visible after logging in with the NSS code.
+    function isFormAllowed(formKey, accessLevel = currentAccessLevel) {
+        const config = FORMS_CONFIG[formKey];
+        if (!config) return false;
+        return accessLevel === 'nss'
+            ? config.access === 'nss'
+            : config.access !== 'nss';
+    }
+
+    function showApp(accessLevel) {
+        currentAccessLevel = accessLevel;
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('app').style.display = 'flex';
+        initApp();
+    }
 
     function login() {
         const password = document.getElementById('pw').value;
         if (password === '1') {
-            document.getElementById('loginScreen').style.display = 'none';
-            document.getElementById('app').style.display = 'flex';
-            initApp();
+            showApp('public');
+        } else if (password === NSS_ACCESS_CODE) {
+            showApp('nss');
         } else if (password === SECRET_PASSWORD) {
             triggerEasterEgg();
-            document.getElementById('loginScreen').style.display = 'none';
-            document.getElementById('app').style.display = 'flex';
-            initApp();
+            showApp('public');
         } else {
             document.getElementById('loginError').textContent = 'Incorrect access code';
         }
@@ -271,10 +288,12 @@
     }
 
     function initApp() {
-        // Populate the left nav drawer with one link per form
+        // Populate the left nav drawer with one link per form allowed for the
+        // active access level.
         const list = document.getElementById('formList');
         list.innerHTML = '';
-        for (const key in FORMS_CONFIG) {
+        const allowedKeys = Object.keys(FORMS_CONFIG).filter((key) => isFormAllowed(key));
+        for (const key of allowedKeys) {
             const li = document.createElement('li');
             const a = document.createElement('a');
             a.href = '#';
@@ -297,8 +316,15 @@
         aboutLi.appendChild(aboutA);
         list.appendChild(aboutLi);
 
-        // Load initial form
-        selectForm(currentFormKey);
+        // Load the first form allowed for this access level.
+        if (allowedKeys.length > 0) {
+            currentFormKey = allowedKeys[0];
+            selectForm(currentFormKey);
+        } else {
+            document.getElementById('formTitle').textContent = 'No forms available';
+            document.getElementById('formFieldsContainer').innerHTML = '';
+            document.getElementById('previewStack').innerHTML = '';
+        }
 
         // Drawer collapse/expand toggle
         document.getElementById('drawerToggle').addEventListener('click', toggleDrawer);
@@ -331,9 +357,9 @@
     }
 
     function selectForm(formKey) {
-        currentFormKey = formKey;
         const config = FORMS_CONFIG[formKey];
-        if (!config) return;
+        if (!config || !isFormAllowed(formKey)) return;
+        currentFormKey = formKey;
 
         // Hide the About panel when a form is selected
         document.getElementById('aboutPanel').style.display = 'none';
@@ -513,6 +539,13 @@
         };
         image.onerror = () => {
             console.warn("Preview template failed to load:", entry.page.template);
+            // Keep the preview and single-page PDF usable before a template is
+            // supplied by rendering a blank page at the configured dimensions.
+            entry.canvas.width = config.canvasWidth;
+            entry.canvas.height = config.canvasHeight;
+            const ctx = entry.canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, config.canvasWidth, config.canvasHeight);
         };
         image.src = entry.page.template;
     }
@@ -771,6 +804,7 @@
         if (!list) return;
         list.innerHTML = '';
         for (const key in FORMS_CONFIG) {
+            if (!isFormAllowed(key)) continue;
             const config = FORMS_CONFIG[key];
             const hasFields = (config.sections && config.sections.length) ||
                               (config.pages && config.pages.length);

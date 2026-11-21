@@ -1486,5 +1486,49 @@ export const FORMS_CONFIG = {
       },
     ],
   },
+
+  // ===== NSS Department forms =====
+  // Forms with `access: "nss"` are only shown after logging in with the NSS1
+  // access code. They are hidden from the normal `1` login.
+  // TODO: replace the placeholder template and fill in `sections` with the
+  // real NSS field definitions/coordinates.
+  nss_form1: {
+    name: "NSS Discharge Plans",
+    access: "nss",
+    font: "42px 'RobotoMono', monospace",
+    template: "forms/nss-form-1.png",
+    canvasWidth: 2550, 
+    canvasHeight: 4200,
+    pdfOrientation: "p",
+    pdfUnit: "pt",
+    pdfFormat: "legal",
+    sections: [
+      {
+        title: "NSS Form 1",
+        fields: [
+          {
+            id: "nss_name", label: "Patient Name:", type: "text",
+            x: 550, y: 950, newRow: true
+          }, //y+ 330
+          {
+            id: "nss_agesex", label: "Age/Sex:", type: "text",
+            x: 550, y: 1070, newRow: true
+          },
+          {
+            id: "nss_diagnosis", label: "Diagnosis:", type: "textarea",
+            x: 400, y: 1260, newRow: true, maxWidth: 1800, isMultiline: true
+          },
+          {
+            id: "nss_procedure", label: "Procedure:", type: "textarea",
+            x: 400, y: 1660, newRow: true, maxWidth: 1800, isMultiline: true
+          },
+          {
+            id: "nss_dischargeinst", label: "Discharge Instructions:", type: "textarea",
+            x: 400, y: 2280, newRow: true, maxWidth: 1800, isMultiline: true
+          },
+          ]
+        }
+    ],
+  },
 };
   
